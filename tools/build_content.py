@@ -15,6 +15,8 @@ import sys
 import zlib
 from pathlib import Path
 
+import shapes3d
+
 NS = "vaststar"
 VERSION = "0.1.0"
 
@@ -179,6 +181,20 @@ SPRITES = {
 }
 STAR_FRAMES = 8
 
+
+ORB_COLOURS = {
+    "deep_core": (rgb(0xFFD27A), rgb(0x7A1FA0), rgb(0xE0562A)),
+    "alloy_core": (rgb(0xFFE9A8), rgb(0x9A5A1E), rgb(0x6F767D)),
+    "pressure_core": (rgb(0xE6EBF0), rgb(0x2B2F36), rgb(0xB862E8)),
+    "valor_core": (rgb(0xFFB0B0), rgb(0x8A0E1E), rgb(0xF5D13B)),
+    "wild_core": (rgb(0xC8FFD8), rgb(0x0E6A5A), rgb(0x7CE06A)),
+}
+# Each item's held shape: (its texture, its cuboids).
+SHAPES = {name: (lambda c=c: (shapes3d.orb_texture(*c), shapes3d.orb_elements())) for name, c in ORB_COLOURS.items()}
+SHAPES["star_seed"] = lambda: (shapes3d.seed_texture(rgb(0x3B2A55), rgb(0x9C6BFF), rgb(0xFFF2C0), rgb(0x7CE06A)),
+                               shapes3d.seed_elements())
+SHAPES["vast_star"] = lambda: (shapes3d.star_texture(STAR_COLOURS), shapes3d.star_elements())
+
 # ---- the mod ------------------------------------------------------------------------------
 
 
@@ -193,7 +209,11 @@ def build(out):
                            "minecraft:lore": [{"translate": f"item.{NS}.{name}.lore", "color": "gray", "italic": True}]}}
         files[f"assets/{NS}/models/item/{name}.json"] = {"parent": "minecraft:item/generated",
                                                           "textures": {"layer0": f"{NS}:item/{name}"}}
-        files[f"assets/{NS}/items/{name}.json"] = {"model": {"type": "minecraft:model", "model": f"{NS}:item/{name}"}}
+        # The flat sprite in the inventory; a shape of its own in the hand, on the ground and in frames.
+        texture, elements = SHAPES[name]()
+        files[f"assets/{NS}/textures/item/{name}_shape.png"] = png(texture)
+        files[f"assets/{NS}/models/item/{name}_held.json"] = shapes3d.held_model(f"{NS}:item/{name}_shape", elements)
+        files[f"assets/{NS}/items/{name}.json"] = shapes3d.item_definition(f"{NS}:item/{name}", f"{NS}:item/{name}_held")
         lang_en[f"item.{NS}.{name}"], lang_pt[f"item.{NS}.{name}"] = en, pt
         lang_en[f"item.{NS}.{name}.lore"], lang_pt[f"item.{NS}.{name}.lore"] = lore
         items.append(f"{NS}:{name}")
